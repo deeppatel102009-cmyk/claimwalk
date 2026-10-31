@@ -155,6 +155,10 @@ export default function Settings() {
           <Button testID="settings-reset-demo-button" label="Reset demo progress" icon="refresh" variant="secondary" onPress={() => setResetOpen(true)} />
           <Button testID="settings-delete-account-button" label="Delete account" icon="trash" variant="danger" onPress={() => setDelOpen(true)} />
           <Text style={s.small}>Deleting removes your profile, activity, matches and sessions from our servers.</Text>
+          <View style={{ flexDirection: "row", gap: S.sm }}>
+            <Button testID="settings-privacy-link" small label="Privacy Policy" variant="ghost" onPress={() => router.push({ pathname: "/legal", params: { doc: "privacy" } })} style={{ flex: 1 }} />
+            <Button testID="settings-terms-link" small label="Terms of Use" variant="ghost" onPress={() => router.push({ pathname: "/legal", params: { doc: "terms" } })} style={{ flex: 1 }} />
+          </View>
         </Card>
       </KeyboardAwareScrollView>
 

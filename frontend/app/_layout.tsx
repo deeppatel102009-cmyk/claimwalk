@@ -49,6 +49,7 @@ function Gate({ ready }: { ready: boolean }) {
       <Stack.Protected guard={!user}>
         <Stack.Screen name="login" />
       </Stack.Protected>
+      <Stack.Screen name="legal" />
     </Stack>
   );
 }

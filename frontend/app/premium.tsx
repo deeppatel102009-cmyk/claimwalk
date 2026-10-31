@@ -1,4 +1,5 @@
 import { Ionicons } from "@react-native-vector-icons/ionicons";
+import { useRouter } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 import type { PurchasesPackage } from "react-native-purchases";
@@ -18,6 +19,7 @@ const periodLabel = (pkg: PurchasesPackage) =>
   pkg.packageType === "ANNUAL" ? "per year" : pkg.packageType === "MONTHLY" ? "per month" : pkg.product.subscriptionPeriod ?? "";
 
 export default function Premium() {
+  const router = useRouter();
   const s = useStyles();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -126,6 +128,14 @@ export default function Premium() {
 
         <Button testID="premium-restore-button" label="Restore purchases" icon="refresh" variant="ghost" loading={sub.isRestoring} disabled={!sub.enabled} onPress={restore} />
         <Text style={s.small}>Subscriptions auto-renew until cancelled in your store account. Payment is handled by Apple / Google via RevenueCat.</Text>
+        <View style={s.legalRow}>
+          <Pressable testID="premium-privacy-link" onPress={() => router.push({ pathname: "/legal", params: { doc: "privacy" } })} hitSlop={10}>
+            <Text style={s.legal}>Privacy Policy</Text>
+          </Pressable>
+          <Pressable testID="premium-terms-link" onPress={() => router.push({ pathname: "/legal", params: { doc: "terms" } })} hitSlop={10}>
+            <Text style={s.legal}>Terms of Use</Text>
+          </Pressable>
+        </View>
       </ScrollView>
 
       <Sheet visible={!!confirm} onClose={() => setConfirm(null)} testID="premium-confirm-sheet">
@@ -156,4 +166,6 @@ const useStyles = makeStyles((c) => ({
   small: { color: c.muted, fontFamily: F.body, fontSize: 12 },
   price: { color: c.coin, fontFamily: F.display, fontSize: 18 },
   unavailable: { color: c.muted, fontFamily: F.semi, fontSize: 14, textAlign: "center", padding: S.lg },
+  legalRow: { flexDirection: "row", justifyContent: "center", gap: S.xl, paddingVertical: S.sm },
+  legal: { color: c.brandSecondary, fontFamily: F.semi, fontSize: 13, textDecorationLine: "underline" },
 }));

@@ -25,6 +25,7 @@ Follow-ups: audit and make the full demo playable end to end. Added ChatGPT (mat
 - AI match recap (cached, 20 per day, atomic lock that expires after 90s)
 - RevenueCat Premium paywall (Test Store in preview) with restore; Premium hides the post-match ad placeholder.
 - Tested in iterations 1-3: everything passed.
+- In-app Privacy Policy and Terms of Use screens (`/legal`), linked from the paywall and Settings, for store review. Deployment health check: ready to publish (warnings only).
 
 ## Backlog
 - P0: Real step data (Android Health Connect / HealthKit) in a native build; real GPS with permission and coarse-location privacy
