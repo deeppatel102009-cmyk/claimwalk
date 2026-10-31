@@ -1,0 +1,27 @@
+{
+  "summary": "Iteration 5 checked the follow-up fixes from iteration 4. Backend: 7/7 new tests pass in test_iteration5_anticheat.py, 7/7 iteration-4 real-world regression tests pass, and the race probe for parallel claims passes 3/3. Verified: (1) Claiming far-apart points back-to-back returns 400 'jumped unusually fast' and logs a location_jump signal. A claim back-dated to just over 12 m/s is rejected. A plausible walk and a claim after the 30-minute window are both accepted. (2) The daily claim cap works: 30 claims today -> 429, 29 -> one more allowed, and claims from earlier days don't count. (3) The daily cell cap works: after 25 cells, a new cell returns points=[] with no new spawn doc, and existing cells still return their points. (4) /real/claim returns 'name' and it matches the spawned point. (5) Six parallel claims of far-apart points -> only one 200, so the speed check can't be bypassed with parallel requests. Frontend (390x844, web geolocation): the Privacy Policy screen opened via Settings -> settings-privacy-link contains all three new statements. Claiming a real point works: real-discovery-modal shows real-discovery-name 'Glow Crystal' with +30 coins and +40 XP, and the counters update to 1/5. Teleporting about 550 m and claiming right away shows the inline jump error with no modal. The demo/real toggle works both ways. Code review: the 60 s setInterval refresh in RealExplore.tsx:131-137 uses fixRef, is cleared on unmount and only runs when permission is granted. New bug found: a signed-out user opening '/' is redirected to /legal (Privacy Policy) instead of /login.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Root auth redirect", "issue": "A signed-out user opening the app root '/' is redirected to /legal (Privacy Policy) instead of /login. Reproduced 3/3 in fresh browsers; /login itself loads fine. Likely cause: Expo Router picks the first route it can reach. Every route except 'legal' and 'login' is protected, and 'legal' comes before 'login' in route order (probably alphabetical). Reference: frontend/app/_layout.tsx:36-53", "testID": "auth-email-input", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iteration5_anticheat.py", "/app/backend/tests/test_iteration5_race_probe.py", "/app/backend/tests/prep_ui_iter5.py", "/app/test_reports/pytest/pytest_iter5.xml"],
+  "action_items": [
+    "Fix the signed-out redirect so '/' goes to /login, not /legal. Options: add an explicit redirect to /login when user is null (e.g. a guarded app/index or <Redirect href='/login'/>), or move 'legal' so it can't be the fallback route. Then check that /legal still opens from both the login screen and Settings."
+  ],
+  "critical_code_review_comments": [
+    "RealExplore.tsx:118 and :135: the watchPosition callback refetches when more than 60 s have passed, and the 60 s interval also refetches. Both can fire close together and send two requests. Harmless, but the watch callback check could be dropped now that the interval exists.",
+    "The jump error says 'Wait a minute', but the real wait is distance/12 m/s (about 46 s for 554 m). It's accurate enough, but it could show the actual wait time."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration5_anticheat.py", "/app/backend/tests/test_iteration5_race_probe.py", "/app/backend/tests/prep_ui_iter5.py"],
+  "success_rate": {"backend": "100% (15/15 incl. iter4 regression)", "frontend": "90% (all requested flows pass; signed-out root redirect to /legal is a bug)"},
+  "seed_data_creation": "Tests register test_<hex>@example.com users and delete them afterwards. I also deleted 11 leftover test_*@example.com users from earlier runs. I reset the demo account at the end (real_claimed=0, last_real_fix=None, spawns=0).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "The iter5 tests read EXPO_PUBLIC_BACKEND_URL from frontend/.env as a fallback. For the iter4 tests, export EXPO_BACKEND_URL. The tests write to Mongo directly to seed real_claimed and back-date last_real_fix.ts. In the UI, start at /login, because '/' redirects to /legal when signed out. Use context.grant_permissions(['geolocation']) + set_geolocation and the tab-explore testID. prep_ui_iter5.py resets the demo account and prints the coordinates of one spawn point near London.",
+  "rca_of_issue": "Root '/' -> /legal: in _layout.tsx every screen except 'login' and 'legal' sits in Stack.Protected guard={!!user}. When signed out, the guarded index route sends the user to the first route they can reach, and that is 'legal' rather than 'login'. Repro: open BASE_URL/ in a fresh browser -> URL becomes /legal."
+}

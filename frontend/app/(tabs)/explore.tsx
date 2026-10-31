@@ -13,6 +13,7 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api } from "@/src/api";
+import { ExploreModeSwitch, RealExplore, useExploreMode } from "@/src/components/RealExplore";
 import { Button, Card, DemoTag, ErrorView, LoadingView, haptic } from "@/src/components/ui";
 import { fmt, timeAgo, useAct, useApi } from "@/src/hooks";
 import { usesNativeTabs } from "@/src/navigation";
@@ -21,6 +22,13 @@ import { useToast } from "@/src/toast";
 
 const TYPE_ICON: Record<string, any> = { crystal: "diamond", relic: "hourglass", chest: "cube", landmark: "flag" };
 const typeColor = (t: string, c: ThemeColors) => ({ crystal: c.brandSecondary, relic: c.xp, chest: c.coin, landmark: c.warning })[t] ?? c.brandSecondary;
+
+export default function Explore() {
+  const [mode, setMode] = useExploreMode();
+  if (mode === null) return <LoadingView label="Loading explorer…" />;
+  const sw = <ExploreModeSwitch mode={mode} onChange={setMode} />;
+  return mode === "real" ? <RealExplore modeSwitch={sw} onUseDemo={() => setMode("demo")} /> : <DemoExplore modeSwitch={sw} />;
+}
 
 function Pulse({ color, size }: { color: string; size: number }) {
   const v = useSharedValue(0);
@@ -31,7 +39,7 @@ function Pulse({ color, size }: { color: string; size: number }) {
   return <Animated.View pointerEvents="none" style={[{ position: "absolute", width: size, height: size, borderRadius: size / 2, backgroundColor: color }, st]} />;
 }
 
-export default function Explore() {
+export function DemoExplore({ modeSwitch }: { modeSwitch: React.ReactNode }) {
   const s = useStyles();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -91,6 +99,7 @@ export default function Explore() {
         </View>
         <DemoTag label="SIMULATED MAP" testID="explore-simulated-tag" />
       </View>
+      {modeSwitch}
 
       <ScrollView contentContainerStyle={[s.content, { paddingBottom: bottomChrome + S.xl }]}>
         <View style={s.budget} testID="explore-walk-budget">

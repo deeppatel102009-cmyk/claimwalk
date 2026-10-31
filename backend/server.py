@@ -269,8 +269,12 @@ async def walk_budget(p: dict) -> float:
     return max(0.0, steps * G.METERS_PER_STEP - moved_today(p))
 
 
+def total_claims(p: dict) -> int:
+    return len(p["claimed"]) + len(p.get("real_claimed", []))
+
+
 def claims_today(p: dict) -> int:
-    return sum(1 for c in p["claimed"] if c.get("date") == today())
+    return sum(1 for c in p["claimed"] + p.get("real_claimed", []) if c.get("date") == today())
 
 
 async def add_rewards(p: dict, coins: int, xp: int):
@@ -301,7 +305,7 @@ def scores_at(m: dict, p: dict, t: float) -> tuple:
     if ct["metric"] == "steps":
         mine = p["lifetime_steps"] - m["baseline"]
     else:
-        mine = len(p["claimed"]) - m["baseline"]
+        mine = total_claims(p) - m["baseline"]
     opp = target * opp_skill(m) * frac
     teammate = 0
     if ct["team"]:
@@ -359,7 +363,7 @@ def start_match(m: dict, p: dict, t: float):
     m["status"] = "active"
     m["start_at"] = t
     m["end_at"] = t + ct["duration"]
-    m["baseline"] = p["lifetime_steps"] if ct["metric"] == "steps" else len(p["claimed"])
+    m["baseline"] = p["lifetime_steps"] if ct["metric"] == "steps" else total_claims(p)
 
 
 async def refresh_matches(p: dict, force_id: Optional[str] = None) -> list:
@@ -398,7 +402,7 @@ def match_view(m: dict, p: dict) -> dict:
 def badges_for(p: dict) -> list:
     owned = {
         "b_first_steps": p["lifetime_steps"] >= 1000,
-        "b_explorer": len(p["claimed"]) >= 5,
+        "b_explorer": total_claims(p) >= 5,
         "b_champion": p.get("wins", 0) >= 1,
         "b_landlord": len(p["territory_levels"]) >= 3,
         "b_builder": p["hq"]["command"] >= 3,
@@ -470,7 +474,7 @@ async def game_state(request: Request):
         "quests": quests_for(p, act, matches), "badges": badges_for(p),
         "hq": {**p["hq"], **hq_stats(p)}, "territories_owned": len(p["territory_levels"]),
         "discovered": len(p["visited"]), "total_territories": len(G.TERRITORIES),
-        "collected": len(p["claimed"]), "total_collectibles": len(G.COLLECTIBLES),
+        "collected": total_claims(p), "total_collectibles": len(G.COLLECTIBLES),
     }
 
 
@@ -611,6 +615,131 @@ async def map_claim(body: ClaimIn, request: Request):
     await refresh_matches(p)
     tname = next(t["name"] for t in G.TERRITORIES if t["id"] == c["territory_id"])
     return {"claimed": c["id"], "coins": c["coins"], "xp": c["xp"], "new_territory": new_territory, "territory_name": tname}
+
+
+# ---------------------------------------------------------------- real-world exploration
+REAL_CELL_DEG = 0.004          # ~450 m spawn cells
+REAL_CLAIM_RADIUS_M = 40
+REAL_MAX_ACCURACY_M = 100
+REAL_POINTS_PER_CELL = 6
+REAL_MAX_SPEED_MS = 12         # ~43 km/h; faster than this between claims = implausible jump
+REAL_SPEED_WINDOW_S = 1800
+REAL_DAILY_CLAIM_CAP = 30
+REAL_DAILY_CELL_CAP = 25       # limits spawning from faked locations
+REAL_NAMES = {
+    "crystal": ["Street Shard", "Glow Crystal", "Emerald Shard"],
+    "relic": ["Lost Compass", "Brass Key", "Old Coin"],
+    "chest": ["Supply Cache", "Explorer Chest"],
+    "landmark": ["Waypoint Beacon", "Signal Tower"],
+}
+REAL_REWARDS = {"crystal": (30, 40), "relic": (45, 60), "chest": (60, 55), "landmark": (90, 100)}
+
+
+class GeoIn(BaseModel):
+    lat: float = Field(ge=-90, le=90)
+    lng: float = Field(ge=-180, le=180)
+    accuracy: float = Field(ge=0, le=100000)
+
+
+class RealClaimIn(GeoIn):
+    point_id: str
+
+
+def haversine_m(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
+    r = 6371000
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp, dl = math.radians(lat2 - lat1), math.radians(lng2 - lng1)
+    h = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * r * math.asin(math.sqrt(h))
+
+
+def cell_key(lat: float, lng: float) -> str:
+    return f"{math.floor(lat / REAL_CELL_DEG)}:{math.floor(lng / REAL_CELL_DEG)}"
+
+
+async def ensure_spawn(uid: str, lat: float, lng: float) -> None:
+    """Spawns collectibles around the player's position the first time they enter a cell today."""
+    key = cell_key(lat, lng)
+    if await db.real_spawns.find_one({"user_id": uid, "cell": key, "date": today()}, {"_id": 1}):
+        return
+    if await db.real_spawns.count_documents({"user_id": uid, "date": today()}) >= REAL_DAILY_CELL_CAP:
+        return
+    import random
+    rng = random.Random(f"{uid}:{key}:{today()}")
+    pts = []
+    for i in range(REAL_POINTS_PER_CELL):
+        dist_m = rng.uniform(50, 380)
+        bearing = rng.uniform(0, 2 * math.pi)
+        dlat = (dist_m * math.cos(bearing)) / 111320
+        dlng = (dist_m * math.sin(bearing)) / (111320 * max(0.2, math.cos(math.radians(lat))))
+        t = rng.choices(["crystal", "relic", "chest", "landmark"], weights=[4, 3, 2, 1])[0]
+        coins, xp = REAL_REWARDS[t]
+        pts.append({"id": f"rw_{uuid.uuid4().hex[:10]}", "name": rng.choice(REAL_NAMES[t]), "type": t,
+                    "lat": round(lat + dlat, 6), "lng": round(lng + dlng, 6), "coins": coins, "xp": xp})
+    await db.real_spawns.update_one(
+        {"user_id": uid, "cell": key, "date": today()},
+        {"$setOnInsert": {"points": pts, "created_at": datetime.now(timezone.utc)}}, upsert=True)
+
+
+def neighbour_cells(lat: float, lng: float) -> list:
+    r, c = math.floor(lat / REAL_CELL_DEG), math.floor(lng / REAL_CELL_DEG)
+    return [f"{r + i}:{c + j}" for i in (-1, 0, 1) for j in (-1, 0, 1)]
+
+
+@api.post("/real/nearby")
+async def real_nearby(body: GeoIn, request: Request):
+    """Location is sent in the body (never the URL) and is not stored; only spawned points are kept for 48h."""
+    _, p = await load(request)
+    await ensure_spawn(p["user_id"], body.lat, body.lng)
+    docs = await db.real_spawns.find({"user_id": p["user_id"], "date": today(),
+                                      "cell": {"$in": neighbour_cells(body.lat, body.lng)}}, NO_ID).to_list(20)
+    claimed = {c["id"] for c in p.get("real_claimed", [])}
+    pts = []
+    for d in docs:
+        for pt in d["points"]:
+            dm = haversine_m(body.lat, body.lng, pt["lat"], pt["lng"])
+            if dm > 1500:
+                continue
+            pts.append({**pt, "distance_m": int(dm),
+                        "status": "claimed" if pt["id"] in claimed else ("claimable" if dm <= REAL_CLAIM_RADIUS_M else "available")})
+    history = sorted([c for c in p.get("real_claimed", []) if c.get("date") == today()], key=lambda c: c["ts"], reverse=True)
+    return {"points": pts, "claim_radius_m": REAL_CLAIM_RADIUS_M, "claimed_today": len(history),
+            "history": history, "accuracy_ok": body.accuracy <= REAL_MAX_ACCURACY_M}
+
+
+@api.post("/real/claim")
+async def real_claim(body: RealClaimIn, request: Request):
+    _, p = await load(request)
+    if body.accuracy > REAL_MAX_ACCURACY_M:
+        raise HTTPException(400, f"GPS signal too weak (±{int(body.accuracy)} m). Move to open sky and try again.")
+    doc = await db.real_spawns.find_one({"user_id": p["user_id"], "points.id": body.point_id}, NO_ID)
+    if not doc:
+        raise HTTPException(404, "This collectible has expired or doesn't exist")
+    pt = next(x for x in doc["points"] if x["id"] == body.point_id)
+    dm = haversine_m(body.lat, body.lng, pt["lat"], pt["lng"])
+    if dm > REAL_CLAIM_RADIUS_M:
+        raise HTTPException(400, f"You're {int(dm)} m away - get within {REAL_CLAIM_RADIUS_M} m to claim it.")
+    t = now_ts()
+    if sum(1 for c in p.get("real_claimed", []) if c.get("date") == today()) >= REAL_DAILY_CLAIM_CAP:
+        raise HTTPException(429, f"Daily limit of {REAL_DAILY_CLAIM_CAP} real-world claims reached. New ones tomorrow!")
+    last = p.get("last_real_fix")
+    if last and t - last["ts"] < REAL_SPEED_WINDOW_S:
+        speed = haversine_m(last["lat"], last["lng"], body.lat, body.lng) / max(1.0, t - last["ts"])
+        if speed > REAL_MAX_SPEED_MS:
+            await db.players.update_one({"user_id": p["user_id"]}, {"$push": {"signals": {"$each": [
+                {"ts": t, "type": "location_jump", "speed_ms": round(speed, 1)}], "$slice": -50}}})
+            raise HTTPException(400, "Your location jumped unusually fast. Walk there normally and try again shortly.")
+    entry = {"id": pt["id"], "name": pt["name"], "type": pt["type"], "coins": pt["coins"], "xp": pt["xp"],
+             "ts": t, "date": today()}
+    res = await db.players.update_one(
+        {"user_id": p["user_id"], "real_claimed.id": {"$ne": pt["id"]}},
+        {"$push": {"real_claimed": entry}, "$inc": {"coins": pt["coins"], "xp": pt["xp"]},
+         "$set": {"last_real_fix": {"lat": round(body.lat, 5), "lng": round(body.lng, 5), "ts": t}}})
+    if res.modified_count == 0:
+        raise HTTPException(409, "Already claimed")
+    p.setdefault("real_claimed", []).append(entry)
+    await refresh_matches(p)
+    return {"claimed": pt["id"], "name": pt["name"], "coins": pt["coins"], "xp": pt["xp"]}
 
 
 # ---------------------------------------------------------------- challenges
@@ -1016,7 +1145,7 @@ async def delete_account(body: DeleteIn, request: Request):
     if body.confirm != "DELETE":
         raise HTTPException(400, "Type DELETE to confirm")
     uid = u["user_id"]
-    for coll in ("players", "activity", "matches", "user_sessions", "reports"):
+    for coll in ("players", "activity", "matches", "user_sessions", "reports", "real_spawns"):
         await db[coll].delete_many({"user_id": uid})
     await db.users.delete_one({"user_id": uid})
     return {"deleted": True}
@@ -1096,7 +1225,7 @@ async def reset_demo(request: Request):
     """Reset this account's demo progress (keeps login)."""
     u, _ = await load(request)
     uid = u["user_id"]
-    for coll in ("players", "activity", "matches"):
+    for coll in ("players", "activity", "matches", "real_spawns"):
         await db[coll].delete_many({"user_id": uid})
     await ensure_player(u)
     return {"ok": True}
@@ -1117,6 +1246,8 @@ async def startup():
     await db.activity.create_index([("user_id", 1), ("date", 1)], unique=True)
     await db.matches.create_index("match_id", unique=True)
     await db.matches.create_index("user_id")
+    await db.real_spawns.create_index([("user_id", 1), ("cell", 1), ("date", 1)], unique=True)
+    await db.real_spawns.create_index("created_at", expireAfterSeconds=172800)  # privacy: auto-delete after 48h
     email, pw = os.environ["DEMO_EMAIL"].lower(), os.environ["DEMO_PASSWORD"]
     u = await db.users.find_one({"email": email})
     if not u:

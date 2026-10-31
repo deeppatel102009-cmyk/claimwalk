@@ -1,7 +1,8 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { useFonts } from "expo-font";
-import { Stack } from "expo-router";
+import { Stack, useRouter, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import { useEffect } from "react";
 import { ActivityIndicator, LogBox, StyleSheet, Text, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
@@ -24,6 +25,14 @@ try {
 function Gate({ ready }: { ready: boolean }) {
   const { user } = useAuth();
   const { colors } = useTheme();
+  const segments = useSegments();
+  const router = useRouter();
+  // Explicit redirect so signed-out users always land on login, regardless of route order.
+  useEffect(() => {
+    if (!ready || user !== null) return;
+    const first = segments[0] as string | undefined;
+    if (first !== "login" && first !== "policy") router.replace("/login");
+  }, [ready, user, segments, router]);
   if (!ready || user === undefined) {
     return (
       <View testID="splash-screen" style={[styles.splash, { backgroundColor: colors.surface }]}>
@@ -49,7 +58,7 @@ function Gate({ ready }: { ready: boolean }) {
       <Stack.Protected guard={!user}>
         <Stack.Screen name="login" />
       </Stack.Protected>
-      <Stack.Screen name="legal" />
+      <Stack.Screen name="policy" />
     </Stack>
   );
 }

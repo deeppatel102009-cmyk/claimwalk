@@ -1,0 +1,25 @@
+{
+  "summary": "Iteration 6 (frontend only, 390x844) checked the fix that renamed /legal to /policy. Fixed: a signed-out user opening '/' in a fresh browser lands on /login with auth-submit-button visible in 4 of 4 runs, and no legal-* nodes are rendered. Signed out, /policy?doc=privacy and /policy?doc=terms both load directly with the correct titles (Privacy Policy / Terms of Use). header-back-button then goes to /login. Signed in with the demo account: Home loads (DemoWalker), and the Explore tab defaults to Real world mode (real-* nodes render, no demo explore-map). Settings -> settings-privacy-link / settings-terms-link open /policy with the matching doc, and back returns to /settings. Premium -> premium-privacy-link / premium-terms-link open /policy with the matching doc, and back returns to /premium. Profile -> sign out -> signout-confirm-button goes to /login, and reloading '/' stays on /login. The old /legal URL now shows Expo's 'Unmatched Route' page. Nothing in the app links to /legal (checked with grep). No new bugs found.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: old /legal URLs (bookmarks or external links) now show Expo's 'Unmatched Route' page. If any store listing or outside page uses /legal, add a redirect to /policy."
+  ],
+  "critical_code_review_comments": [
+    "_layout.tsx: the signed-out fallback only works because 'login' is the first reachable route ('login' sorts before 'policy'). If a new public route that sorts earlier is added later, the bug can come back. An explicit <Redirect href='/login'/> or initialRouteName for signed-out users would be more robust.",
+    "policy.tsx: the testID is legal-${doc ?? 'privacy'}. An unknown doc value (e.g. ?doc=foo) shows the privacy text but gets testID legal-foo. This is cosmetic."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "skipped (per request)", "frontend": "100% (all requested flows pass)"},
+  "seed_data_creation": "None. I only logged in and out with the demo account.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Signed-out '/' now goes to /login. The policy screen is /policy?doc=privacy|terms, and its ScrollView has testID legal-<doc>. Settings is reached via tab-profile -> profile-link-settings. signout-confirm-button sits in an animated Sheet, so wait about 1 s before clicking or Playwright reports 'outside of viewport'. Explore mode testIDs are explore-mode-real and explore-mode-demo.",
+  "rca_of_issue": "Iteration 5 bug: signed out, Expo Router sent '/' to the first reachable route, which was 'legal' (it sorts before 'login'). Renaming the route to 'policy' makes 'login' the first reachable route. Verified fixed, 4 of 4 runs."
+}

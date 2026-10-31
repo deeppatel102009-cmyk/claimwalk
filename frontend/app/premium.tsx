@@ -129,10 +129,10 @@ export default function Premium() {
         <Button testID="premium-restore-button" label="Restore purchases" icon="refresh" variant="ghost" loading={sub.isRestoring} disabled={!sub.enabled} onPress={restore} />
         <Text style={s.small}>Subscriptions auto-renew until cancelled in your store account. Payment is handled by Apple / Google via RevenueCat.</Text>
         <View style={s.legalRow}>
-          <Pressable testID="premium-privacy-link" onPress={() => router.push({ pathname: "/legal", params: { doc: "privacy" } })} hitSlop={10}>
+          <Pressable testID="premium-privacy-link" onPress={() => router.push({ pathname: "/policy", params: { doc: "privacy" } })} hitSlop={10}>
             <Text style={s.legal}>Privacy Policy</Text>
           </Pressable>
-          <Pressable testID="premium-terms-link" onPress={() => router.push({ pathname: "/legal", params: { doc: "terms" } })} hitSlop={10}>
+          <Pressable testID="premium-terms-link" onPress={() => router.push({ pathname: "/policy", params: { doc: "terms" } })} hitSlop={10}>
             <Text style={s.legal}>Terms of Use</Text>
           </Pressable>
         </View>

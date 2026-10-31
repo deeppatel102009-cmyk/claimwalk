@@ -1,0 +1,39 @@
+{
+  "summary": "Iteration 4 – real-world exploration mode. Backend: 7/7 new pytest tests pass (nearby spawn 6 pts within 50-380 m, stable re-fetch, accuracy_ok flag, concurrent first-spawn no 500, claim validations 400 weak GPS / 400 too far with distance / 404 unknown / 200 rewards / 409 duplicate / 400 location jump London->Paris + signal logged, cross-user claim 404, coins/xp/game.collected/q_collect quest/discovery challenge my_score include real claims, demo reset & account delete remove real_spawns). Regression suites (iter1-3) 28/30 pass under xdist; the 2 failures are test-order dependence in test_stridequest_api.py under xdist and pass 18/18 when run with -n 0. Frontend (375x667, Playwright geolocation): Real world is the default; with no permission the real-permission-card shows enable and use-demo buttons; after granting, the web fallback, 6 real-point rows with distances and the ±12 m GPS pill appear; a far row shows the walk hint and no claim button; moving geolocation to the point shows IN RANGE + claim button within 1 s; claiming shows the discovery modal, then 'Collected today'; Home coins went 250->295. The London->Paris jump error toast shows in the UI. Demo toggle shows explore-map, the mode survives reload both ways. Demo c1 walk+claim regression works after adding demo steps. Demo account reset at end.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/real/claim", "issue": "Anti-cheat is weak. The speed check only compares consecutive claims, its 60 m/s threshold equals ~216 km/h, and after 10 min any jump is allowed. There is no daily cap on real-world claims/coins, so driving or GPS spoofing can farm 6 points per ~450 m cell without limit. Suggest ~8-12 m/s for a walking game, plus a daily real-claim/coin cap."},
+      {"endpoint": "POST /api/real/nearby", "issue": "No speed or plausibility check on nearby. Any teleported location spawns a new cell (stored 48h), so a spoofer can create spawns anywhere. Low impact, but consider rate-limiting new cell spawns per day."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Legal / Privacy Policy (app/legal.tsx:12)", "issues": ["Outdated: it still says 'the map is not based on your real location'. Real-world mode now uses foreground location: it is sent to the server per request and not stored, and spawned points are kept 48 h. The policy must describe this (store/compliance risk)."]},
+      {"screen": "Explore – real discovery modal", "issues": ["Minor: the 'Found it!' modal shows only coins/XP and not the collectible name (the demo modal names the item)."]}
+    ],
+    "react_native_issues": [
+      {"component": "react-native-maps Android API key", "issue": "app.json has no android.config.googleMaps.apiKey. Expo Go works, but a standalone Android build will render a blank map. Reference: /app/frontend/app.json, /app/frontend/src/components/RealMap.tsx:4"}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_iteration4_real_world.py", "/app/test_reports/pytest/pytest_iter4.xml"],
+  "action_items": [
+    "Update app/legal.tsx privacy text to describe real-world location use (foreground only, not stored, spawns auto-deleted after 48 h).",
+    "Before an Android production build, add a Google Maps API key (android.config.googleMaps.apiKey in app.json via env/EAS secret) for react-native-maps.",
+    "Optional: tighten real-claim anti-cheat (lower the speed threshold, check speed against the last nearby fix too, add a daily real-claim cap).",
+    "Optional: show the collectible name in real-discovery-modal."
+  ],
+  "critical_code_review_comments": [
+    "RealExplore.tsx:118 only refreshes 'every 60 s' inside the watchPosition callback, so a stationary device never refreshes (only matters for statuses changing server-side).",
+    "test_stridequest_api.py relies on class order with a shared module user; it fails under pytest.ini's xdist. Run with -n 0, or make each class self-contained."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration4_real_world.py"],
+  "success_rate": {"backend": "100% (new 7/7; regression 18/18 sequential, 28/30 under xdist due to test ordering)", "frontend": "100% of requested flows"},
+  "seed_data_creation": "None persistent. Temporary TEST_ accounts deleted; demo account reset at the end (coins 250, collected 0).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Export EXPO_BACKEND_URL from EXPO_PUBLIC_BACKEND_URL before pytest. The iter4 test reads MONGO_URL/DB_NAME from backend/.env to check real_spawns and to backdate last_real_fix.ts (to pass the speed check). Run test_stridequest_api.py with -n 0. The browser tool may open on /legal, so navigate to /login explicitly. Use context.grant_permissions(['geolocation']) + set_geolocation; changing geolocation updates the UI within ~1 s. Get point coords from the /api/real/nearby response via page.on('response'). Demo c1 walk needs demo steps (POST /api/activity/demo-steps amount 1000).",
+  "rca_of_issue": ""
+}

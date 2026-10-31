@@ -25,7 +25,18 @@ Follow-ups: audit and make the full demo playable end to end. Added ChatGPT (mat
 - AI match recap (cached, 20 per day, atomic lock that expires after 90s)
 - RevenueCat Premium paywall (Test Store in preview) with restore; Premium hides the post-match ad placeholder.
 - Tested in iterations 1-3: everything passed.
-- In-app Privacy Policy and Terms of Use screens (`/legal`), linked from the paywall and Settings, for store review. Deployment health check: ready to publish (warnings only).
+- In-app Privacy Policy and Terms of Use screens (`/policy`, renamed from `/legal` so signed-out users land on login), linked from the paywall and Settings, for store review. Deployment health check: ready to publish (warnings only).
+- Real-world exploration (default Explore mode, with a toggle to the demo map that is remembered):
+  - Location: expo-location in the foreground only, with a pre-permission explanation and handling for denied, blocked and location-off cases (Open Settings).
+  - Map: live map via react-native-maps on phones; the web shows a fallback card plus the list.
+  - Collectibles: the server spawns 6 points 50–380 m away per ~450 m area per day. Claims need you within 40 m with GPS accuracy of 100 m or better.
+  - Anti-cheat: a 12 m/s jump check, at most 30 claims and 25 new areas per day, and one claim per point.
+  - Privacy: location is sent in the request body and not logged. Spawned points auto-delete after 48 h and are removed on account deletion or reset.
+  - Real claims count toward quests, discovery challenges and badges.
+- Tested in iterations 4-5 (real world) and 6 (routing fix).
+
+## Known requirements
+- Android standalone builds need a Google Maps API key in app.json (`android.config.googleMaps.apiKey`). Expo Go works without one.
 
 ## Backlog
 - P0: Real step data (Android Health Connect / HealthKit) in a native build; real GPS with permission and coarse-location privacy
