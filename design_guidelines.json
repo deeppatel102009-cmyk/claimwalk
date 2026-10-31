@@ -1,0 +1,173 @@
+{
+  "app_name": "StrideQuest",
+  "personality": "7 Dark-First Utility (Strategy/Gaming adaptation)",
+  "personality_one_liner": "A high-contrast, tactical command center where fitness tracking meets cyber-strategy gaming.",
+  "color": {
+    "surface": "#0B1120",
+    "onSurface": "#F8FAFC",
+    "surfaceSecondary": "#1E293B",
+    "onSurfaceSecondary": "#F1F5F9",
+    "surfaceTertiary": "#334155",
+    "onSurfaceTertiary": "#E2E8F0",
+    "surfaceInverse": "#F8FAFC",
+    "onSurfaceInverse": "#0B1121",
+    "brand": "#10B981",
+    "brandPrimary": "#10B981",
+    "onBrandPrimary": "#022C22",
+    "brandSecondary": "#34D399",
+    "onBrandSecondary": "#022C22",
+    "brandTertiary": "#064E3B",
+    "onBrandTertiary": "#A7F3D0",
+    "success": "#10B981",
+    "onSuccess": "#022C22",
+    "warning": "#F59E0B",
+    "onWarning": "#451A03",
+    "error": "#EF4444",
+    "onError": "#450A0A",
+    "info": "#3B82F6",
+    "onInfo": "#1E3A8A",
+    "border": "#1E293B",
+    "borderStrong": "#334155",
+    "divider": "#1E293B",
+    "muted": "#94A3B8"
+  },
+  "typography": {
+    "displayFontFamily": "SpaceGrotesk",
+    "textFontFamily": "Inter",
+    "scale": { "sm": 12, "base": 14, "lg": 16, "xl": 20, "2xl": 24 }
+  },
+  "spacing": { 
+    "rule": "Modular, tight control-center spacing. Avoid excessive whitespace; prioritize information density like a strategy game UI. Group related stats closely.", 
+    "xs": 4, 
+    "sm": 8, 
+    "md": 12, 
+    "lg": 16, 
+    "xl": 24, 
+    "2xl": 32, 
+    "3xl": 48 
+  },
+  "radius_tokens": { "sm": 6, "md": 12, "lg": 20, "pill": 999 },
+  "shadow_tier": "0",
+  "navigation": "bottom_tabs",
+  "icon_set": "Ionicons",
+  "glassmorphism": {
+    "enabled": "false",
+    "do's": ["Use solid surfaceSecondary or brandTertiary tints for elevated panels instead of glass, ensuring high contrast outdoors"],
+    "dont's": ["Avoid heavy blur or glass effects on data-dense screens to maintain readability in bright sunlight"]
+  },
+  "platform_libraries": {
+    "glass": {
+      "ios": "expo-glass-effect",
+      "android": "expo-blur",
+      "low_end_android_fallback": "solid surfaceSecondary"
+    },
+    "image": "expo-image",
+    "blur": "expo-blur",
+    "bottom_sheet": "@gorhom/bottom-sheet",
+    "animation": "react-native-reanimated",
+    "gesture": "react-native-gesture-handler"
+  },
+  "haptics": {
+    "primary_button": "impactLight",
+    "tab_switch": "selection",
+    "map_marker_tap": "impactMedium",
+    "claim_reward": "notificationSuccess",
+    "upgrade_hq": "impactHeavy"
+  },
+  "screens": [
+    {
+      "name": "Auth",
+      "purpose": "Onboard player into the tactical universe with a cinematic dark city backdrop.",
+      "states": { "loading": "Glowing green radar spinner", "empty": "N/A", "error": "Red error text on dark surface" },
+      "layout": "Full-bleed background image with top-to-bottom gradient scrim (transparent to #0B1120 at 80%). Bottom 40% contains branding, Google Sign-in, and Email Auth fields."
+    },
+    {
+      "name": "Home",
+      "purpose": "Command dashboard displaying player status, current objective, and quick actions.",
+      "states": { "loading": "Skeleton blocks matching card layouts", "empty": "N/A", "error": "Retry connection to HQ button" },
+      "layout": "Top: Player Nameplate (Avatar + Level + HP/XP bars). Middle: Highlighted 'Current Objective/Challenge' countdown card. Below: Compact 'Nearby Collectibles' map snapshot and Daily Quests list. Primary CTA to 'Explore' sticky at bottom right above tabs."
+    },
+    {
+      "name": "Explore",
+      "purpose": "Interactive dark map for claiming territories and finding points.",
+      "states": { "loading": "Map loading grid", "empty": "No signal found in this sector", "error": "GPS signal lost" },
+      "layout": "Full screen map (using a dark theme map style or simulated dark canvas if mocked). Glowing green markers/tiles. Bottom third contains a modular floating control panel with 'Claim' and 'Status' info."
+    },
+    {
+      "name": "Activity",
+      "purpose": "Tactical view of walking stats, formatted like mission logs.",
+      "states": { "loading": "Data sync spinner", "empty": "No activity logged", "error": "Sync failed" },
+      "layout": "Large monospace (or display font) numeric counters for steps/distance. Progress rings. Below: Weekly history bar chart using brand colors. 'Add Steps (Demo)' button styled as a tactical manual override."
+    },
+    {
+      "name": "Challenges",
+      "purpose": "Head-to-head match interface.",
+      "states": { "loading": "Finding opponents...", "empty": "No active challenges. Pick an opponent.", "error": "Challenge failed to load" },
+      "layout": "Split-screen style cards showing Player vs Opponent. Avatars flanking a central VS text. Live progress bars (HP/XP metaphor) for both players. 'Accept Challenge' CTAs."
+    },
+    {
+      "name": "Leaderboard",
+      "purpose": "Global and friend rankings.",
+      "states": { "loading": "Loading ranks", "empty": "No ranked players found", "error": "Rank sync error" },
+      "layout": "Segmented control at the top (Global/Friends). Dense list rows. The current player's row is pinned at the bottom or highlighted with a 1px borderStrong and brandTertiary background."
+    },
+    {
+      "name": "Rewards Shop",
+      "purpose": "Spend earned coins on game items or real-world demo items.",
+      "states": { "loading": "Loading catalog", "empty": "Shop inventory empty", "error": "Failed to load shop" },
+      "layout": "2-column grid for items. Each card has an image (with gradient scrim), title, and Coin price pill. Sticky header showing current coin balance."
+    },
+    {
+      "name": "HQ",
+      "purpose": "Base strategy and upgrades management.",
+      "states": { "loading": "Loading base schematics", "empty": "HQ unestablished", "error": "Failed to load HQ" },
+      "layout": "List of upgradable modules/territories. Each row shows current level, next level benefits, and upgrade cost in a compact, modular 'nameplate' style."
+    },
+    {
+      "name": "Profile",
+      "purpose": "Settings and account management.",
+      "states": { "loading": "Loading profile", "empty": "N/A", "error": "Profile error" },
+      "layout": "Standard list rows with tactical icons. Sections for Privacy, Family, Subscription (mock), and Account deletion."
+    }
+  ],
+  "images": {
+    "auth_bg": {
+      "url": "https://images.unsplash.com/photo-1672872476232-da16b45c9001?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjY2NzF8MHwxfHNlYXJjaHwyfHxjeWJlcnB1bmslMjBjaXR5JTIwbWFwJTIwZGFya3xlbnwwfHx8fDE3OTMyMzYzNTd8MA&ixlib=rb-4.1.0&q=85",
+      "alt": "Dark cyberpunk city map aesthetic"
+    },
+    "avatar_1": {
+      "url": "https://images.unsplash.com/photo-1740252117027-4275d3f84385?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMjd8MHwxfHNlYXJjaHwxfHxnYW1lciUyMGF2YXRhciUyMHBvcnRyYWl0fGVufDB8fHx8MTc5MzIzNjM2Mnww&ixlib=rb-4.1.0&q=85",
+      "alt": "Gamer avatar 1"
+    },
+    "avatar_2": {
+      "url": "https://images.unsplash.com/photo-1740252117013-4fb21771e7ca?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMjd8MHwxfHNlYXJjaHwyfHxnYW1lciUyMGF2YXRhciUyMHBvcnRyYWl0fGVufDB8fHx8MTc5MzIzNjM2Mnww&ixlib=rb-4.1.0&q=85",
+      "alt": "Gamer avatar 2"
+    },
+    "avatar_3": {
+      "url": "https://images.unsplash.com/photo-1740252117012-bb53ad05e370?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMjd8MHwxfHNlYXJjaHwzfHxnYW1lciUyMGF2YXRhciUyMHBvcnRyYWl0fGVufDB8fHx8MTc5MzIzNjM2Mnww&ixlib=rb-4.1.0&q=85",
+      "alt": "Gamer avatar 3"
+    },
+    "reward_fitness": {
+      "url": "https://images.unsplash.com/photo-1434494878577-86c23bcb06b9?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2ODh8MHwxfHNlYXJjaHwzfHxmaXRuZXNzJTIwdHJhY2tlciUyMHNtYXJ0d2F0Y2h8ZW58MHx8fHwxNzkzMjM2MzU3fDA&ixlib=rb-4.1.0&q=85",
+      "alt": "Fitness tracker smartwatch reward"
+    },
+    "reward_protein": {
+      "url": "https://images.unsplash.com/photo-1593095948071-474c5cc2989d?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzNDR8MHwxfHNlYXJjaHwzfHxwcm90ZWluJTIwcG93ZGVyJTIwbnV0cml0aW9ufGVufDB8fHx8MTc5MzIzNjM1N3ww&ixlib=rb-4.1.0&q=85",
+      "alt": "Protein powder reward"
+    },
+    "reward_giftcard": {
+      "url": "https://images.unsplash.com/photo-1513201099705-a9746e1e201f?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDQ2NDF8MHwxfHNlYXJjaHwyfHxnaWZ0JTIwY2FyZHxlbnwwfHx8fDE3OTMyMzYzNTZ8MA&ixlib=rb-4.1.0&q=85",
+      "alt": "Gift card reward"
+    }
+  },
+  "instructions_to_main_agent": [
+    "Load SpaceGrotesk and Inter fonts using expo-font from local assets (ensure to download or simulate loading if mocking). If not available, fallback seamlessly to system default without crashing.",
+    "Implement a strict dark theme using the navy surface palette (#0B1120). Do not use light mode.",
+    "Design the UI to look like a modern strategy game. Use modular 'nameplate' styles for user info, incorporating health/XP bars rather than standard fitness circles where applicable.",
+    "For the 'Explore' Map, since this is a demo, use a dark canvas with glowing green mock markers. Apply high contrast text for readability during outdoor walking.",
+    "Buttons should feel tactile and substantial. Avoid delicate outlines; use solid brand backgrounds for primary actions.",
+    "Ensure the bottom navigation has 5 clear tabs: Home, Explore, Challenges, Leaderboard, Profile. Use Ionicons (filled for active, outlined for inactive).",
+    "All reward shop items and map images must include the mandatory bottom-to-top gradient scrim to ensure text readability.",
+    "Add steps button should be prominently labeled as '(Demo)' but styled as a tactical control."
+  ]
+}

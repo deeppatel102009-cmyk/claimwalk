@@ -1,0 +1,44 @@
+{
+  "summary": "Full backend + frontend E2E audit of StrideQuest. Backend: 18/18 pytest tests pass (auth, lockout, activity cooldown/cap, map move/claim/409/400/403, territories, challenges lifecycle + claim-once, invites, leaderboard scopes w/o emails, quests, shop redeem/dedup/level-lock/gift-card unavailable, HQ/territory upgrade/collect, profile/frame ownership, settings whitelist, mock premium, reports, family CRUD, demo reset, account delete). Extra scripts verified daily demo cap (20,000 -> 400), max 5 rewarded matches/day (6th = practice, 0 rewards), real-world mock voucher (DEMO-XXXXXX code, request_id dedup 409), ad hidden for premium, parallel demo-steps race (only 1 of 8 accepted). Frontend (375x667): demo login, Home (SIMULATED tag, no ads), Activity +1000 x2, Explore walk+claim c1 -> discovery modal -> history/counters, Challenge new -> pending -> active -> +1000 x2 -> Victory +150/+200 -> claim -> leaderboard row-me highlighted, coins 280->430 persisted after reload; shop categories/gift-card disabled sheet/frame redeem 430->130; profile frame equip persisted; HQ collect + territory upgrade; settings toggles/premium/report (persisted in DB); reset sheet; family add/toggle/approve/unlink; invite accept + fast-forward; leaderboard friends/weekly; username edit; sign out + protected route redirect; wrong password error; UI registration; 429 cooldown toast; UI account delete. Only 1 real bug found (finish endpoint stale status). Demo account reset to starting state at the end.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/challenges/{id}/finish", "issue": "Checks m['status'] from DB BEFORE refresh_matches(). A pending match whose accept_at (3s) has passed but hasn't been re-read by any GET returns 400 'Only active challenges can be fast-forwarded'. Fix: call refresh_matches(p) first (or evaluate_match) then check status. Reference: /app/backend/server.py:682-690"},
+      {"endpoint": "POST /api/auth/login", "issue": "Lockout keyed only by email: anyone can lock the shared demo account for 15 min by sending 5 wrong passwords (DoS on the demo). Consider keying by email+IP or exempting/softening for demo account. Reference: server.py:200-203"},
+      {"endpoint": "POST /api/challenges + /finish + /claim", "issue": "Loss reward (40 coins/60 XP) can be farmed with zero effort: create match -> fast-forward -> claim, 5x/day = 200 coins + 300 XP free. Consider giving 0/low reward for fast-forwarded matches with no player progress."},
+      {"endpoint": "POST /api/demo/reset", "issue": "Does not reset global shop_stock (real-item stock is shared globally across all users and never replenished), so demo redemptions permanently deplete stock."},
+      {"endpoint": "PATCH /api/settings", "issue": "show_on_leaderboard/profile_public are stored but not used anywhere (leaderboard_rows ignores them). Fine for demo but toggles currently have no effect."},
+      {"endpoint": "PATCH /api/profile", "issue": "Username uniqueness not enforced (two players can share the same name on leaderboard)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "challenge/[id] (and other stack screens)", "issues": ["Success toast renders at top over the ScreenHeader, covering the back button and title for its duration (pointerEvents none so taps still pass through, purely visual)."]},
+      {"screen": "Explore map", "issues": ["Territory tile names use fontSize 8 - hard to read on a 375px screen."]},
+      {"screen": "challenge/new", "issues": ["Fixed footer Send button overlaps the last opponent rows when scrolled minimally; content paddingBottom is ok but an element scrolled just into view sits under the footer (automation had to centre elements)."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_stridequest_api.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "Fix /api/challenges/{id}/finish to refresh/evaluate the match before the status check (server.py:686-688)",
+    "Optional: harden login lockout so the shared demo account can't be locked by third parties",
+    "Optional: reduce/zero rewards for fast-forwarded matches with no player progress to prevent coin farming",
+    "Optional: wire show_on_leaderboard/profile_public settings or label them as demo-only"
+  ],
+  "critical_code_review_comments": [
+    "server.py is 1072 lines - consider splitting into routers (auth, activity/map, challenges, shop/hq, family).",
+    "Atomic guards are well done: claim ($ne claimed.id), quest claim, shop redeem (coins $gte + request_id $ne), hq collect (last_collect match), upgrades (level match).",
+    "No deprecated Expo packages (expo-av / expo-barcode-scanner / expo-background-fetch) found; frontend uses EXPO_PUBLIC_BACKEND_URL; no HTML tags/className found.",
+    "Demo/simulated labels present: SIMULATED steps tag, SIMULATED MAP, SAMPLE OPPONENT/PLAYERS, MOCK premium, mock family notice, (Demo) shop items."
+  ],
+  "updated_files": ["/app/backend/tests/test_stridequest_api.py (new)"],
+  "success_rate": {"backend": "100% (18/18 pytest + cap/limit/voucher scripts); 1 minor bug found in /finish via exploratory test", "frontend": "100% of tested flows"},
+  "seed_data_creation": "Registered temporary test_*@example.com accounts (all deleted). One TEST report doc in reports collection. Global shop_stock for r_bottle decremented by 1 (voucher test). Demo account reset via /api/demo/reset at end (250 coins, 0 XP, 0 steps).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: EXPO_BACKEND_URL=$(grep EXPO_PUBLIC_BACKEND_URL frontend/.env|cut -d= -f2) pytest backend/tests/test_stridequest_api.py -n0 (must run serially: module fixture + 1.5s step cooldown). frontend/.env key is EXPO_PUBLIC_BACKEND_URL. In Playwright, scroll elements to center before clicking (fixed footers) and use ':visible' (stacked screens keep hidden duplicates). Ad shows only once per 15 min (last_ad_ts), so second completed match won't show ad - expected.",
+  "rca_of_issue": "finish bug: finish_match reads match doc and checks status=='active' before refresh_matches; pending->active transition only happens inside evaluate_match during a refresh, so a fresh pending match past accept_at is still 'pending' in DB. Repro: POST /challenges, sleep 3.5s, POST /challenges/{id}/finish -> 400; GET then finish -> 200."
+}

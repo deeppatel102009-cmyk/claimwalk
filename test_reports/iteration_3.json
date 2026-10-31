@@ -1,0 +1,42 @@
+{
+  "summary": "Iteration 3: tested backend fixes (rightmost-XFF lockout, atomic recap, removed mock premium) and the new RevenueCat Test Store paywall, ad gating, AI recap UI and the full demo regression at 375x667. Backend 30/30 pass. Frontend: everything passes after one fix by the testing agent. Bug found and fixed: after a successful Test Store purchase, the paywall kept showing 'Go ad-free' and did not show premium-active-card until a reload, even though the 'Premium active' toast appeared. Cause: purchasePackage/restorePurchases results were never written to the customer-info query cache, and the customer-info update listener does not fire on web. Deprecated API detected: expo-router/unstable-native-tabs.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/challenges/{id}/recap", "issue": "recap_lock has no TTL. If the worker dies between setting the lock and the $unset, that match returns 409 forever. Store a lock timestamp and treat locks older than about 120s as stale."},
+      {"endpoint": "POST /api/challenges/{id}/recap", "issue": "The RECAP_DAILY_LIMIT check (count_documents) runs separately from generation, so parallel recap requests on different matches can go over the daily limit. Low impact."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Premium paywall (src/revenuecat.tsx purchaseMutation)", "issue": "FIXED by testing agent: after a valid Test Store purchase the UI stayed on 'Go ad-free' with the subscribe button, and premium-active-card only appeared after a reload. Verified working after the fix: the active card appears in-session, settings status shows 'Active — ads are off.', and the ad is hidden.", "testID": "premium-active-card", "priority": "HIGH (fixed)"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Premium (/premium)", "issues": ["At 375px the header title is cut to 'StrideQuest Pre…' because the TEST STORE tag takes up space. Use a shorter title such as 'Premium', or allow 2 lines.", "Double confirmation on web: the app's premium-confirm-sheet is followed by RevenueCat's own 'Test Store Purchase' dialog ('Test valid purchase' / 'Test failed purchase'). Consider skipping the app sheet on web, or say in the copy that a second test dialog will open."]}
+    ],
+    "react_native_issues": [
+      {"component": "NativeTabs import", "issue": "expo-router/unstable-native-tabs is deprecated (runtime warning). Use expo-router/native-tabs. Reference: /app/frontend/app/(tabs)/_layout.tsx:3"}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_iteration3_features.py", "/app/backend/tests/test_iteration2_features.py", "/app/backend/tests/test_stridequest_api.py", "/app/backend/tests/prep_ui_iter3.py", "/app/test_reports/pytest/pytest_results_iter3.xml"],
+  "action_items": [
+    "Review the testing agent's change in src/revenuecat.tsx (onSuccess setQueryData for purchase and restore) and keep it.",
+    "Change the import in app/(tabs)/_layout.tsx from 'expo-router/unstable-native-tabs' to 'expo-router/native-tabs'.",
+    "Add a TTL or stale-lock takeover to recap_lock.",
+    "Fix the truncated Premium header title at 375px and reconsider the double confirmation on web Test Store purchases."
+  ],
+  "critical_code_review_comments": [
+    "revenuecat.tsx: isTestStore is true whenever Platform.OS === 'web', so a production web build would show the TEST STORE tag while rcEnabled is false (paywall shows 'unavailable'). Gate the tag on rcEnabled && isTestStore.",
+    "challenge/[id].tsx ad gating waits for !subLoading before showing the ad. Good: no ad flash for subscribers. Verified: a subscribed user's completed match with server show_ad=true shows no ad-placeholder.",
+    "Login lockout: using the rightmost XFF value is correct for a single trusted ingress hop. It would need revisiting if more proxies are added."
+  ],
+  "updated_files": ["/app/frontend/src/revenuecat.tsx", "/app/backend/tests/test_stridequest_api.py (stale mock-premium assertions now expect 404 / no premium field)", "/app/backend/tests/test_iteration3_features.py (new)", "/app/backend/tests/prep_ui_iter3.py (new UI data-prep helper)"],
+  "success_rate": {"backend": "100% (30/30)", "frontend": "100% after the revenuecat.tsx fix (paywall in-session activation failed before the fix)"},
+  "flaky_tests": ["test_stridequest_api.py: in 1 of 3 runs under the configured xdist (-n 2 --dist loadscope), TestActivity/TestMap/TestLeaderboard failed because classes in that module share a module-scoped 'user' fixture but loadscope splits the module's classes across workers, so state order is not guaranteed. Passes with -n 0 and passed in the final xdist run."],
+  "seed_data_creation": "Created 4 TEST_ui* accounts via prep_ui_iter3.py (2 subscribed in the Test Store). All were deleted afterwards. Demo account reset via POST /api/demo/reset (200).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Base URL comes from EXPO_PUBLIC_BACKEND_URL in frontend/.env; EXPO_BACKEND_URL is not set, so export it before running pytest. A web Test Store purchase opens RevenueCat's own dialog: click the text 'Test valid purchase'. The ad cap is 15 min per user (players.last_ad_ts). To test ad visibility for subscribers, use a user that has never shown an ad. On /challenge/new, use non-forced clicks for new-opponent-* (forced clicks on off-screen items did not register).",
+  "rca_of_issue": "Premium did not activate in-session: purchaseMutation returned customerInfo but nothing wrote it to queryKey ['revenuecat','customer-info']. On web (purchases-js), addCustomerInfoUpdateListener does not fire after purchasePackage, and the query has a 60s staleTime, so isSubscribed stayed false until a reload. Reproduced: toast 'Premium active (simulated test purchase)' shown, paywall unchanged after 12s, active after re-login. Fix: onSuccess setQueryData for purchase and restore. Verified with a fresh account."
+}
