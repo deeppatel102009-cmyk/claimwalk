@@ -1,0 +1,31 @@
+{
+  "summary": "Iteration 7: tested the real_spawns TTL removal, the soft-expire in /real/nearby and the privacy text. All 11 backend tests pass (4 new + 7 iteration-4 regression tests). The real_spawns index created_at_1 has no expireAfterSeconds. Old docs (3 and 5 days) are kept, with points [] and expired true. The 2-day-old doc, today's doc (6 points) and another user's 3-day-old doc are untouched. Claiming an expired point returns 404. Regression passes: happy path, 409 duplicate, 400 too far or weak GPS, account delete and demo reset both remove real_spawns. Frontend: the privacy text is present, and Real-world Explore with web geolocation lists 6 points (shows 'Nearby 6' and ±10 m). One HIGH risk: if an existing database still has the old TTL index, startup crashes.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "startup (server.py:1254)", "issue": "Startup calls db.real_spawns.create_index('created_at') with no migration step. If the database still has the old TTL index created_at_1 (expireAfterSeconds set), MongoDB raises OperationFailure code 85 IndexOptionsConflict. That crashes startup, so the backend cannot boot. Reproduced in a scratch DB with pymongo. The local DB does not have the TTL index, so the preview works. Any deployed DB created by an earlier build would fail.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "POST /api/real/nearby", "issue": "Each call runs update_many over the user's old docs. It is cheap thanks to the expired flag, but the expired docs (empty points) are never removed. They pile up, about 1 doc per cell per day, until the account is deleted. Acceptable for privacy; noted for storage."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iteration7_soft_expire.py", "/app/backend/tests/test_iteration4_real_world.py", "/app/test_reports/pytest/pytest_iter7.xml"],
+  "action_items": [
+    "HIGH: In startup(), before db.real_spawns.create_index('created_at'), read index_information(). If created_at_1 has expireAfterSeconds, drop it (or use the collMod command to remove the TTL). Otherwise a DB that still has the old TTL index throws IndexOptionsConflict and the backend will not start."
+  ],
+  "critical_code_review_comments": [
+    "The soft-expire cutoff uses date < (UTC today - 2 days). A doc exactly 2 days old is kept until the next day. This matches 'older than 2 days'."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration7_soft_expire.py"],
+  "success_rate": {"backend": "100% (11/11)", "frontend": "100% (policy text + real explore listing)"},
+  "seed_data_creation": "Tests insert old real_spawns docs for fresh test_* users, then delete those accounts. Demo account was reset at the end (200).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: EXPO_BACKEND_URL=<url> pytest tests/test_iteration7_soft_expire.py tests/test_iteration4_real_world.py. Web Explore lists points via data-testid real-point-rw_*. Set Playwright geolocation permission + coords.",
+  "rca_of_issue": "IndexOptionsConflict risk: MongoDB will not re-create an index with the same name and key but different options. Removing expireAfterSeconds from the code does not change an index that already exists. It needs an explicit drop or collMod."
+}

@@ -31,7 +31,7 @@ Follow-ups: audit and make the full demo playable end to end. Added ChatGPT (mat
   - Map: live map via react-native-maps on phones; the web shows a fallback card plus the list.
   - Collectibles: the server spawns 6 points 50–380 m away per ~450 m area per day. Claims need you within 40 m with GPS accuracy of 100 m or better.
   - Anti-cheat: a 12 m/s jump check, at most 30 claims and 25 new areas per day, and one claim per point.
-  - Privacy: location is sent in the request body and not logged. Spawned points auto-delete after 48 h and are removed on account deletion or reset.
+  - Privacy: location is sent in the request body and not logged. Spawn spots older than 2 days are soft-expired (coordinates cleared) when that user next opens Explore, so there's no TTL or automatic deletion (deployment policy). They're removed on account deletion or reset.
   - Real claims count toward quests, discovery challenges and badges.
 - Tested in iterations 4-5 (real world) and 6 (routing fix).
 

@@ -275,7 +275,7 @@ export function RealExplore({ modeSwitch, onUseDemo }: { modeSwitch: React.React
           </View>
         ))}
         <Text style={s.note}>
-          Collectibles are placed at random spots near you, so a few may land on buildings or private land. Only claim from safe, public places. Your exact location is never shown to other players, and nearby spots are deleted after 2 days.
+          Collectibles are placed at random spots near you, so a few may land on buildings or private land. Only claim from safe, public places. Your exact location is never shown to other players, and nearby spots older than 2 days are cleared.
         </Text>
       </ScrollView>
 

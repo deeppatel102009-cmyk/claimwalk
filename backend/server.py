@@ -690,6 +690,10 @@ def neighbour_cells(lat: float, lng: float) -> list:
 async def real_nearby(body: GeoIn, request: Request):
     """Location is sent in the body (never the URL) and is not stored; only spawned points are kept for 48h."""
     _, p = await load(request)
+    # privacy: soft-expire this player's spawn spots older than 2 days by clearing their coordinates
+    cutoff = (datetime.now(timezone.utc).date() - timedelta(days=2)).isoformat()
+    await db.real_spawns.update_many({"user_id": p["user_id"], "date": {"$lt": cutoff}, "expired": {"$ne": True}},
+                                     {"$set": {"points": [], "expired": True}})
     await ensure_spawn(p["user_id"], body.lat, body.lng)
     docs = await db.real_spawns.find({"user_id": p["user_id"], "date": today(),
                                       "cell": {"$in": neighbour_cells(body.lat, body.lng)}}, NO_ID).to_list(20)
@@ -1247,7 +1251,11 @@ async def startup():
     await db.matches.create_index("match_id", unique=True)
     await db.matches.create_index("user_id")
     await db.real_spawns.create_index([("user_id", 1), ("cell", 1), ("date", 1)], unique=True)
-    await db.real_spawns.create_index("created_at", expireAfterSeconds=172800)  # privacy: auto-delete after 48h
+    # Older builds had a TTL index here. Remove only the index (documents are never deleted) so startup can't hit IndexOptionsConflict.
+    old = (await db.real_spawns.index_information()).get("created_at_1")
+    if old and "expireAfterSeconds" in old:
+        await db.real_spawns.drop_index("created_at_1")
+    await db.real_spawns.create_index("created_at")
     email, pw = os.environ["DEMO_EMAIL"].lower(), os.environ["DEMO_PASSWORD"]
     u = await db.users.find_one({"email": email})
     if not u:

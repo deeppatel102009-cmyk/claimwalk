@@ -1,0 +1,16 @@
+{
+  "summary": "Verified the startup guard in server.py that removes the old real_spawns TTL index. With the TTL index created_at_1 (expireAfterSeconds=172800) recreated and 3 TEST_ docs inserted, a backend restart came up cleanly (/health 200, no IndexOptionsConflict). created_at_1 was rebuilt as a plain index, and the document count stayed the same (all 3 TEST docs plus the existing docs were still there). A second restart with the plain index already in place also succeeded and changed nothing. Smoke test passed: demo login, then GET /api/game/state returned 200. 4/4 pytest passed.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": [], "react_native_issues": []},
+  "test_report_links": ["/app/backend/tests/test_iteration8_ttl_index_guard.py", "/app/test_reports/pytest/pytest_iter8.xml"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "The guard only checks the index name 'created_at_1'. A TTL index on created_at under a custom name would still cause a conflict. This is acceptable because older builds used the default name."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration8_ttl_index_guard.py (new test file only)"],
+  "success_rate": {"backend": "100%", "frontend": "N/A"},
+  "seed_data_creation": "Inserted 3 TEST_ real_spawns docs and deleted them by _id afterwards. Backed up the 2 existing real_spawns docs (both older than 48h) to /tmp before recreating the TTL index, with code to restore them if the TTL monitor deleted them. Both were still present at the end (count=2).",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "/health is served at the backend root, not under /api, so it was checked on localhost:8001. The test restarts the backend through supervisorctl."
+}
